@@ -19,6 +19,13 @@ const REVOKE_URL = (token: string) =>
   `https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(token)}`;
 
 const REFRESH_SKEW_SEC = 60;
+const SEARCH_CONSOLE_TIME_ZONE = 'America/Los_Angeles';
+const searchConsoleDateFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: SEARCH_CONSOLE_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit'
+});
 
 export interface SiteRow {
   siteUrl: string;
@@ -187,7 +194,16 @@ export interface SearchAnalyticsBody {
 }
 
 function isoDateDaysAgo(daysAgo: number, now: number = Date.now()): string {
-  return new Date(now - daysAgo * 86400_000).toISOString().slice(0, 10);
+  const parts = searchConsoleDateFormatter.formatToParts(new Date(now));
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  const date = new Date(Date.UTC(
+    Number(values.year),
+    Number(values.month) - 1,
+    Number(values.day) - daysAgo
+  ));
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  return `${date.getUTCFullYear()}-${month}-${day}`;
 }
 
 // Trailing window of exactly `days` calendar days ending today (inclusive).

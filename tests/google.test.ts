@@ -713,6 +713,34 @@ describe('google.fetchDailyBreakdown', () => {
       { startDate: '2026-08-07', endDate: '2026-08-13' }
     ]);
   });
+
+  it('uses the Search Console calendar date when UTC has already crossed midnight', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-08-20T00:30:00Z'));
+    const future = Math.floor(Date.now() / 1000) + 3600;
+    upsertAccount(db, {
+      id: 'a1', email: 'a1@x', access_token: 't1', refresh_token: 'r', expires_at: future, scope: 's'
+    });
+    const windows: Pick<SearchAnalyticsBody, 'startDate' | 'endDate'>[] = [];
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/sites')) {
+        return new Response(JSON.stringify({
+          siteEntry: [{ siteUrl: 'https://a.com/', permissionLevel: 'siteOwner' }]
+        }), { status: 200 });
+      }
+      const body = JSON.parse(String(init?.body)) as SearchAnalyticsBody;
+      windows.push({ startDate: body.startDate, endDate: body.endDate });
+      return new Response(JSON.stringify({ rows: [] }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await fetchDailyBreakdown(db, 7);
+
+    expect(windows).toEqual([
+      { startDate: '2026-08-13', endDate: '2026-08-19' },
+      { startDate: '2026-08-06', endDate: '2026-08-12' }
+    ]);
+  });
 });
 
 describe('google.fetchQueryHistory', () => {
