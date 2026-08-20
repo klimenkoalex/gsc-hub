@@ -691,7 +691,14 @@ export async function fetchPerSiteQueries(
   const entries: PerSiteQueries[] = [];
   perSite.forEach((r, i) => {
     const { acc, site } = pairs[i];
-    if (r.status !== 'fulfilled') return;
+    if (r.status !== 'fulfilled') {
+      errors.push({
+        accountId: acc.id,
+        accountEmail: acc.email,
+        reason: `${site.siteUrl}: ${(r.reason as Error).message}`
+      });
+      return;
+    }
     const rows: AggregatedQuery[] = r.value.map((row) => ({
       query: row.keys[0] ?? '',
       page: row.keys[1] ?? '',
@@ -770,7 +777,14 @@ export async function fetchPerSitePages(
   const entries: PerSitePages[] = [];
   perSite.forEach((r, i) => {
     const { acc, site } = pairs[i];
-    if (r.status !== 'fulfilled') return;
+    if (r.status !== 'fulfilled') {
+      errors.push({
+        accountId: acc.id,
+        accountEmail: acc.email,
+        reason: `${site.siteUrl}: ${(r.reason as Error).message}`
+      });
+      return;
+    }
     const rows: AggregatedPage[] = r.value.map((row) => ({
       page: row.keys[0] ?? '',
       clicks: row.clicks,

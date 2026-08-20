@@ -549,6 +549,41 @@ describe('google.fetchPerSiteQueries', () => {
     expect(result.entries).toHaveLength(1);
     expect(result.entries[0].siteUrl).toBe('https://a.com/');
   });
+
+  it('surfaces a failed site and keeps rows from healthy sites (queries)', async () => {
+    const future = Math.floor(Date.now() / 1000) + 3600;
+    upsertAccount(db, {
+      id: 'a1', email: 'a1@x', access_token: 't1', refresh_token: 'r', expires_at: future, scope: 's'
+    });
+
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith('/sites')) {
+        return new Response(JSON.stringify({
+          siteEntry: [
+            { siteUrl: 'https://healthy.example/', permissionLevel: 'siteOwner' },
+            { siteUrl: 'https://failed.example/', permissionLevel: 'siteOwner' }
+          ]
+        }), { status: 200 });
+      }
+      if (url.includes(encodeURIComponent('https://failed.example/'))) {
+        return new Response('temporary Google failure', { status: 500 });
+      }
+      return new Response(JSON.stringify({
+        rows: [{ keys: ['healthy query', 'https://healthy.example/page', 'usa'], clicks: 1, impressions: 10, ctr: 0.1, position: 2 }]
+      }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await fetchPerSiteQueries(db, 7);
+
+    expect(result.entries).toHaveLength(1);
+    expect(result.entries[0].siteUrl).toBe('https://healthy.example/');
+    expect(result.errors).toEqual([{
+      accountId: 'a1',
+      accountEmail: 'a1@x',
+      reason: expect.stringContaining('https://failed.example/')
+    }]);
+  });
 });
 
 describe('google.fetchPerSitePages', () => {
@@ -607,6 +642,41 @@ describe('google.fetchPerSitePages', () => {
     expect(result.entries[0].rows).toHaveLength(2);
     expect(result.entries[0].rows[0].page).toBe('https://a.com/post-1');
     expect(result.entries[0].rows[0].impressions).toBe(200);
+  });
+
+  it('surfaces a failed site and keeps rows from healthy sites (pages)', async () => {
+    const future = Math.floor(Date.now() / 1000) + 3600;
+    upsertAccount(db, {
+      id: 'a1', email: 'a1@x', access_token: 't1', refresh_token: 'r', expires_at: future, scope: 's'
+    });
+
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith('/sites')) {
+        return new Response(JSON.stringify({
+          siteEntry: [
+            { siteUrl: 'https://healthy.example/', permissionLevel: 'siteOwner' },
+            { siteUrl: 'https://failed.example/', permissionLevel: 'siteOwner' }
+          ]
+        }), { status: 200 });
+      }
+      if (url.includes(encodeURIComponent('https://failed.example/'))) {
+        return new Response('temporary Google failure', { status: 500 });
+      }
+      return new Response(JSON.stringify({
+        rows: [{ keys: ['https://healthy.example/page'], clicks: 1, impressions: 10, ctr: 0.1, position: 2 }]
+      }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await fetchPerSitePages(db, 7);
+
+    expect(result.entries).toHaveLength(1);
+    expect(result.entries[0].siteUrl).toBe('https://healthy.example/');
+    expect(result.errors).toEqual([{
+      accountId: 'a1',
+      accountEmail: 'a1@x',
+      reason: expect.stringContaining('https://failed.example/')
+    }]);
   });
 });
 
