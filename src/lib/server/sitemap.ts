@@ -77,7 +77,6 @@ export async function fetchSitemapUrls(
   const xml = await fetchTextCapped(sitemapUrl);
   if (isSitemapIndex(xml)) {
     const childSitemaps = extractLocs(xml);
-    if (childSitemaps.length === 0) return [];
     const urls = new Set<string>();
     for (const childSitemap of childSitemaps) {
       const childXml = await fetchTextCapped(childSitemap);
