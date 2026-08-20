@@ -327,7 +327,7 @@ docker compose down            # stop (data in ./data persists)
 - Served at **`https://gsc.local`** via the OrbStack proxy (automatic TLS) — set by the `dev.orbstack.domains` label. Also reachable at `https://gsc.orb.local` (auto domain by container name).
 - `restart: unless-stopped` brings the container back after a reboot (OrbStack starts on login).
 - The container also binds **`127.0.0.1:5173 → 3000`** (loopback only). This exists solely so the OAuth flow can run on `http://localhost:5173` — Google rejects `.local` redirects. Use this URL to connect accounts; use `https://gsc.local` for everyday work.
-- `.env` is read via `env_file`; secrets are injected at runtime through `$env/dynamic/private`, not baked into the image.
+- If present, `.env` is read via `env_file`; it is optional for the setup-wizard flow. Secrets are injected at runtime through `$env/dynamic/private`, not baked into the image.
 - `./data` is bind-mounted, so the SQLite token store survives rebuilds and is shared with `pnpm dev`.
 
 **Security note:** the app has no built-in authentication (single-user tool). The port is intentionally bound to `127.0.0.1` only — do not expose it on `0.0.0.0` or the network, since the DB holds Google OAuth tokens. To publish on a public hostname, front it with an identity-aware proxy (e.g. Cloudflare Access) limited to your email, and add the production callback URL to your Google OAuth client.
