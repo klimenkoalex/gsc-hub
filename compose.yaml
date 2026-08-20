@@ -10,11 +10,9 @@ services:
       HOST: 0.0.0.0
       PORT: 3000
       DB_PATH: /data/gsc-hub.db
-      # adapter-node assumes https when deriving the request origin, so Auth.js
-      # would build an https://localhost callback — but OAuth runs over plain http
-      # on localhost (Google rejects .local). Pin the auth base to http so the
-      # redirect_uri matches the one registered in the GCP OAuth client.
-      AUTH_URL: http://localhost:5173
+      # Keep localhost working by default, but preserve a public AUTH_URL from
+      # .env so OAuth callbacks match a reverse-proxy deployment's registered URL.
+      AUTH_URL: ${AUTH_URL:-http://localhost:5173}
     ports:
       # Loopback only. Google rejects OAuth redirects to .local, so connect
       # accounts over http://localhost:5173; use https://gsc.local day-to-day.
