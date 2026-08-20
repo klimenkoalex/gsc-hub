@@ -67,7 +67,8 @@ export function isSitemapIndex(xml: string): boolean {
 
 /**
  * Fetch a sitemap XML and return up to `limit` page URLs.
- * If the document is a sitemapindex, follow the first child sitemap.
+ * If the document is a sitemapindex, collect child sitemaps in order until the
+ * requested limit is filled.
  */
 export async function fetchSitemapUrls(
   sitemapUrl: string,
@@ -77,8 +78,15 @@ export async function fetchSitemapUrls(
   if (isSitemapIndex(xml)) {
     const childSitemaps = extractLocs(xml);
     if (childSitemaps.length === 0) return [];
-    const childXml = await fetchTextCapped(childSitemaps[0]);
-    return extractLocs(childXml).slice(0, limit);
+    const urls = new Set<string>();
+    for (const childSitemap of childSitemaps) {
+      const childXml = await fetchTextCapped(childSitemap);
+      for (const url of extractLocs(childXml)) {
+        urls.add(url);
+        if (urls.size >= limit) return [...urls];
+      }
+    }
+    return [...urls];
   }
   return extractLocs(xml).slice(0, limit);
 }

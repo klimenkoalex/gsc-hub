@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest';
-import { extractLocs, isSitemapIndex } from '../src/lib/server/sitemap';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { extractLocs, fetchSitemapUrls, isSitemapIndex } from '../src/lib/server/sitemap';
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('sitemap', () => {
   it('extractLocs pulls all <loc> values, trimming whitespace', () => {
@@ -19,5 +21,25 @@ describe('sitemap', () => {
   it('isSitemapIndex detects index documents', () => {
     expect(isSitemapIndex('<?xml ?><sitemapindex xmlns="..."></sitemapindex>')).toBe(true);
     expect(isSitemapIndex('<urlset></urlset>')).toBe(false);
+  });
+
+  it('collects pages from every sitemap-index child until the limit', async () => {
+    const docs: Record<string, string> = {
+      'https://example.com/sitemap-index.xml': `
+        <sitemapindex>
+          <sitemap><loc>https://example.com/posts.xml</loc></sitemap>
+          <sitemap><loc>https://example.com/pages.xml</loc></sitemap>
+        </sitemapindex>`,
+      'https://example.com/posts.xml': '<urlset><url><loc>https://example.com/post</loc></url></urlset>',
+      'https://example.com/pages.xml': '<urlset><url><loc>https://example.com/about</loc></url></urlset>'
+    };
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL) => new Response(docs[input.toString()] ?? '', {
+      status: docs[input.toString()] ? 200 : 404
+    })));
+
+    await expect(fetchSitemapUrls('https://example.com/sitemap-index.xml', 10)).resolves.toEqual([
+      'https://example.com/post',
+      'https://example.com/about'
+    ]);
   });
 });
