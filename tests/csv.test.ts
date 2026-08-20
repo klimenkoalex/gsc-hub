@@ -22,4 +22,13 @@ describe('csv.rowsToCsv', () => {
     );
     expect(out).toBe('a,b\n"x,y","z""w"\n"line1\nline2",plain\n');
   });
+
+  it('neutralizes spreadsheet formulas in untrusted cells', () => {
+    const values = ['=SUM(A1:A2)', '+1+1', '-1+2', '@cmd', '\tcmd', '\rcmd', '\ncmd', '＝1+1'];
+    const out = rowsToCsv(['query'], values, (query) => [query]);
+
+    for (const value of values) {
+      expect(out).toContain(`"\t${value}"`);
+    }
+  });
 });
