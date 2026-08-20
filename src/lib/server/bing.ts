@@ -41,9 +41,16 @@ export interface BingQuery {
   position: number;
 }
 
+export interface BingError {
+  host: string;
+  operation: 'sites' | 'traffic' | 'queries';
+  reason: string;
+}
+
 export interface BingData {
   traffic: Map<string, BingTraffic>; // host -> recent site-total clicks/impressions
   queries: BingQuery[]; // top queries per site
+  errors: BingError[];
 }
 
 // Concurrency-limited map — Bing throttles bursts, so cap parallel calls.
@@ -63,12 +70,14 @@ async function mapPool<T>(items: T[], limit: number, fn: (item: T) => Promise<vo
 async function refreshBing(perSiteLimit = 200): Promise<BingData> {
   const traffic = new Map<string, BingTraffic>();
   const queries: BingQuery[] = [];
+  const errors: BingError[] = [];
   let verified: { host: string; url: string }[];
   try {
     const sites = await bingGet<{ Url: string }[]>('GetUserSites');
     verified = (sites ?? []).map((s) => ({ host: new URL(s.Url).host, url: s.Url }));
-  } catch {
-    return { traffic, queries };
+  } catch (error) {
+    errors.push({ host: 'all sites', operation: 'sites', reason: (error as Error).message });
+    return { traffic, queries, errors };
   }
   await mapPool(verified, 4, async ({ host, url }) => {
     try {
@@ -80,8 +89,8 @@ async function refreshBing(perSiteLimit = 200): Promise<BingData> {
         impressions += r.Impressions || 0;
       }
       traffic.set(host, { clicks, impressions });
-    } catch {
-      // skip traffic for this site
+    } catch (error) {
+      errors.push({ host, operation: 'traffic', reason: (error as Error).message });
     }
     try {
       const rows = await bingGet<
@@ -103,11 +112,11 @@ async function refreshBing(perSiteLimit = 200): Promise<BingData> {
         .sort((x, y) => y.impressions - x.impressions)
         .slice(0, perSiteLimit);
       queries.push(...list);
-    } catch {
-      // skip queries for this site
+    } catch (error) {
+      errors.push({ host, operation: 'queries', reason: (error as Error).message });
     }
   });
-  return { traffic, queries };
+  return { traffic, queries, errors };
 }
 
 // Bing throttles aggressively (ErrorCode 4 "ThrottleUser"), so the ~100-call
@@ -118,7 +127,7 @@ async function refreshBing(perSiteLimit = 200): Promise<BingData> {
 // window), so tens-of-minutes staleness is fine.
 const BING_TTL_MS = 30 * 60 * 1000;
 const BING_FAIL_TTL_MS = 2 * 60 * 1000;
-const EMPTY_BING: BingData = { traffic: new Map(), queries: [] };
+const EMPTY_BING: BingData = { traffic: new Map(), queries: [], errors: [] };
 let bingCache: { at: number; ttl: number; data: BingData } | null = null;
 let bingInflight: Promise<BingData> | null = null;
 

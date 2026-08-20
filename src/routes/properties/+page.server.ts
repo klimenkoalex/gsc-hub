@@ -87,10 +87,20 @@ export const load: PageServerLoad = async ({ url, locals }) => {
   });
   const sites = enriched.sort((a, b) => compareSites(a, b, sort, dir));
 
-  // Merge & dedupe errors by accountId across all three calls.
+  // Merge & dedupe GSC account errors and Bing's per-site best-effort failures.
   const errorMap = new Map<string, { accountId: string; accountEmail: string; reason: string }>();
   [...sitesResult.errors, ...queriesResult.errors, ...pagesResult.errors].forEach((e) => {
     if (!errorMap.has(e.accountId)) errorMap.set(e.accountId, e);
+  });
+  bing.errors.forEach((e) => {
+    const accountId = `bing:${e.host}`;
+    if (!errorMap.has(accountId)) {
+      errorMap.set(accountId, {
+        accountId,
+        accountEmail: `Bing — ${e.host}`,
+        reason: `${e.operation}: ${e.reason}`
+      });
+    }
   });
 
   return {
