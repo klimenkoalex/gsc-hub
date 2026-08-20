@@ -1,8 +1,11 @@
 function escape(field: string): string {
-  if (/[",\n\r]/.test(field)) {
-    return `"${field.replace(/"/g, '""')}"`;
+  // Excel and similar spreadsheet apps can evaluate formula-like cells. A tab
+  // inside a quoted cell keeps these values as text, including after re-saving.
+  const safe = /^[=+\-@\t\r\n＝＋－＠]/.test(field) ? `\t${field}` : field;
+  if (/[",\n\r\t]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
   }
-  return field;
+  return safe;
 }
 
 export function rowsToCsv<T>(
